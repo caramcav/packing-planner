@@ -16,6 +16,7 @@ def _():
     import altair as alt
 
     load_dotenv()
+    None
     return alt, duckdb, load_dotenv, mo, os, pd
 
 
@@ -217,11 +218,19 @@ def _(alt, result):
 def _(load_dotenv, mo, os):
     _env_file = mo.notebook_dir() / ".env"
     _gitignore = mo.notebook_dir() / ".gitignore"
+
+    if not os.environ.get("OPENROUTER_API_KEY"):
+        mo.stop(
+            not _gitignore.exists() or ".env" not in _gitignore.read_text().split(),
+            "Add the line .env to .gitignore in the root folder and commit it, as step 2 describes.",
+        )
+        mo.stop(not _env_file.exists(), "Make .env in the root folder, as step 3 describes.")
+        load_dotenv(_env_file, override=True)
+
     mo.stop(
-        not _gitignore.exists() or ".env" not in _gitignore.read_text().split(),
-        "Add the line .env to .gitignore in the root folder and commit it, as step 2 describes.",
+        not os.environ.get("OPENROUTER_API_KEY"),
+        "Add the line to .env, as step 3 describes.",
     )
-    mo.stop(not _env_file.exists(), "Make .env in the root folder, as step 3 describes.")
 
     load_dotenv(_env_file, override=True)
     mo.stop(
