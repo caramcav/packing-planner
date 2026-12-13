@@ -259,7 +259,7 @@ def _(MODEL, client):
         category_list = ", ".join(TRIP_CATEGORIES)
         response = client.messages.create(
             model=MODEL,
-            max_tokens=10,
+            max_tokens=50,
             system=f"Reply with exactly one word from this list, and nothing else: {category_list}.",
             messages=[
                 {"role": "user", "content": f"Trip intention: {trip_intention}"},

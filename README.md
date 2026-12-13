@@ -32,3 +32,17 @@ To enable AI packing recommendations, add `OPENAI_API_KEY=...` to a local `.env`
 - City latitude and longitude: Open-Meteo Geocoding API, https://open-meteo.com/en/docs/geocoding-api. Downloaded 2026-12-13.
 - Historical daily weather: Open-Meteo Historical Weather API, https://open-meteo.com/en/docs/historical-weather-api. Downloaded 2026-12-13. The build covers 2016-01-01 through 2025-12-31.
 - Weather code meanings: WMO weather interpretation codes, as listed in the Open-Meteo Historical Weather API docs, https://open-meteo.com/en/docs/historical-weather-api. Added 2026-12-13.
+
+Other sections in project description: 
+
+1. How to use it. The product's link, or the command that runs it if the deploy failed, and two or three sentences for the person it is for. Add the link to your walkthrough video when you submit it.
+
+2. The person who tried it. Who they are, what they did with it, and what they asked.
+
+3. How I know these numbers are right. Take at least one number the product shows, compute it again in Python from the same data, with a loop or with polars, and compare it with what your SQL query gives.
+
+4. Your SQL join and your AI step. The SQL query with your join, and your AI step. For each, link to the cell and explain in your own words what it does and why.
+
+5. The verification question. Pick one piece of AI output you did not accept as-is. What did it give you, what did you change, and how did you know? Point to the commit or the cell. If the agent got it right the first time: what did you do to verify that? When I initially tested out the "trip intention" AI categorization, the AI agent returned "other" for every scenario. This was because the number of max tokens in my code was 10, whcih was not enough for the agent to reason about I fixed this by updating the "max tokens" to 50. 
+
+Going further. What you tried. It is required, any direction counts, and it does not have to work.
