@@ -22,4 +22,12 @@ The AI will look at the resulting table and the answer to the question about the
 
 1. Open this folder in a terminal.
 2. `uv sync`
-3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
+3. Build or refresh the database: `uv run python db/build.py`
+4. Start the app: `uv run marimo run app.py`
+
+To enable AI packing recommendations, add `OPENAI_API_KEY=...` to a local `.env` file. The `.env` file is ignored by Git.
+
+## Data sources
+
+- City latitude and longitude: Open-Meteo Geocoding API, https://open-meteo.com/en/docs/geocoding-api. Downloaded 2026-12-13.
+- Historical daily weather: Open-Meteo Historical Weather API, https://open-meteo.com/en/docs/historical-weather-api. Downloaded 2026-12-13. The build covers 2016-01-01 through 2025-12-31.
