@@ -31,3 +31,4 @@ To enable AI packing recommendations, add `OPENAI_API_KEY=...` to a local `.env`
 
 - City latitude and longitude: Open-Meteo Geocoding API, https://open-meteo.com/en/docs/geocoding-api. Downloaded 2026-12-13.
 - Historical daily weather: Open-Meteo Historical Weather API, https://open-meteo.com/en/docs/historical-weather-api. Downloaded 2026-12-13. The build covers 2016-01-01 through 2025-12-31.
+- Weather code meanings: WMO weather interpretation codes, as listed in the Open-Meteo Historical Weather API docs, https://open-meteo.com/en/docs/historical-weather-api. Added 2026-12-13.

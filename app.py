@@ -73,22 +73,28 @@ def _(city_input, connection, end_input, mo, pd, start_input):
 
     result = connection.execute(
         f"""
-        SELECT
-            c.city_name,
-            strftime(w.date, '%m-%d') AS month_day,
-            MODE(w.weather_code) AS weather_code,
-            ROUND(AVG(w.temperature_2m_min), 1) AS temperature_2m_min,
-            ROUND(AVG(w.temperature_2m_max), 1) AS temperature_2m_max,
-            ROUND(AVG(w.apparent_temperature_min), 1) AS apparent_temperature_min,
-            ROUND(AVG(w.apparent_temperature_max), 1) AS apparent_temperature_max,
-            ROUND(AVG(w.precipitation_sum), 1) AS precipitation_sum,
-            ROUND(AVG(w.snowfall_sum),1) AS snowfall_sum,
-            COUNT(*) AS years_of_data
-        FROM Cities AS c
-        JOIN Daily_Weather AS w ON c.city_id = w.city_id
-        WHERE c.city_name = ?
-          AND strftime(w.date, '%m-%d') IN ({placeholders})
-        GROUP BY c.city_name, strftime(w.date, '%m-%d')
+        WITH daily_summary AS (
+            SELECT
+                c.city_name,
+                strftime(w.date, '%m-%d') AS month_day,
+                MODE(w.weather_code) AS weather_code,
+                ROUND(AVG(w.temperature_2m_min), 1) AS temperature_2m_min,
+                ROUND(AVG(w.temperature_2m_max), 1) AS temperature_2m_max,
+                ROUND(AVG(w.apparent_temperature_min), 1) AS apparent_temperature_min,
+                ROUND(AVG(w.apparent_temperature_max), 1) AS apparent_temperature_max,
+                ROUND(AVG(w.precipitation_sum), 1) AS precipitation_sum,
+                ROUND(AVG(w.snowfall_sum),1) AS snowfall_sum,
+                COUNT(*) AS years_of_data
+            FROM Cities AS c
+            JOIN Daily_Weather AS w ON c.city_id = w.city_id
+            WHERE c.city_name = ?
+              AND strftime(w.date, '%m-%d') IN ({placeholders})
+            GROUP BY c.city_name, strftime(w.date, '%m-%d')
+        )
+        -- weather_code joins to Weather_Codes to turn the number into a description
+        SELECT daily_summary.*, wc.description AS weather_description
+        FROM daily_summary
+        LEFT JOIN Weather_Codes AS wc ON daily_summary.weather_code = wc.weather_code
         ORDER BY month_day
         """,
         [city_input.value] + month_day_rows,

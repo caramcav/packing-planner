@@ -11,6 +11,7 @@ DATA_DIR = ROOT / "db" / "data"
 DATABASE_PATH = ROOT / "db" / "database.duckdb"
 CITIES_PATH = DATA_DIR / "cities.csv"
 WEATHER_PATH = DATA_DIR / "daily_weather.csv"
+WEATHER_CODES_PATH = DATA_DIR / "weather_codes.csv"
 
 CITIES = [
     ("Seattle", "Washington"),
@@ -157,6 +158,7 @@ def build_database():
     connection = duckdb.connect(str(DATABASE_PATH))
     connection.execute("DROP TABLE IF EXISTS Daily_Weather")
     connection.execute("DROP TABLE IF EXISTS Cities")
+    connection.execute("DROP TABLE IF EXISTS Weather_Codes")
 
     connection.execute("""
         CREATE TABLE Cities (
@@ -180,17 +182,27 @@ def build_database():
             snowfall_sum DOUBLE
         )
     """)
+    connection.execute("""
+        CREATE TABLE Weather_Codes (
+            weather_code INTEGER PRIMARY KEY,
+            description VARCHAR
+        )
+    """)
 
     connection.execute("INSERT INTO Cities SELECT * FROM read_csv_auto(?)", [str(CITIES_PATH)])
     connection.execute("INSERT INTO Daily_Weather SELECT * FROM read_csv_auto(?)", [str(WEATHER_PATH)])
+    connection.execute("INSERT INTO Weather_Codes SELECT * FROM read_csv_auto(?)", [str(WEATHER_CODES_PATH)])
 
     city_row = connection.execute("SELECT count(*) FROM Cities").fetchone()
     weather_row = connection.execute("SELECT count(*) FROM Daily_Weather").fetchone()
+    codes_row = connection.execute("SELECT count(*) FROM Weather_Codes").fetchone()
     city_count = city_row[0] if city_row is not None else 0
     weather_rows = weather_row[0] if weather_row is not None else 0
+    codes_count = codes_row[0] if codes_row is not None else 0
 
     print(f"Cities loaded: {city_count}")
     print(f"Daily weather rows loaded: {weather_rows}")
+    print(f"Weather codes loaded: {codes_count}")
     print(f"Database: {DATABASE_PATH}")
 
     connection.close()
