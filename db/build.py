@@ -115,6 +115,8 @@ def get_weather(cities):
                         "end_date": "2025-12-31",
                         "daily": "weather_code,temperature_2m_min,temperature_2m_max,apparent_temperature_min,apparent_temperature_max,precipitation_sum,snowfall_sum",
                         "timezone": "GMT",
+                        # asks the API to convert temperatures to Fahrenheit before sending them back
+                        "temperature_unit": "fahrenheit",
                     },
                     timeout=60,
                 )

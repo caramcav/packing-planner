@@ -170,7 +170,7 @@ def _(alt, result):
 
     scatter = alt.Chart(temps_long).mark_circle(size=80, opacity=0.8).encode(
         x=alt.X("month_day:N", title="Date (MM-DD)"),
-        y=alt.Y("temperature:Q", title="Temperature"),
+        y=alt.Y("temperature:Q", title="Temperature (\u00b0F)"),
         color=alt.Color("temp_type:N", title="Min/Max"),
         shape=alt.Shape("city_name:N", title="City"),
         tooltip=["city_name", "month_day", "temp_type", "temperature"],
@@ -184,7 +184,32 @@ def _(alt, result):
         tooltip=["city_name", "month_day", "weather_description"],
     ).properties(title="Most Likely Weather", width=600, height=100)
 
-    alt.vconcat(scatter, weather_boxes)
+    # Rainfall = total precipitation minus the snow portion, but never below zero.
+    rainfall_sum = result["precipitation_sum"] - result["snowfall_sum"]
+    rainfall_sum = rainfall_sum.clip(lower=0)
+    precip_source = result.assign(rainfall_sum=rainfall_sum)
+
+    # Reshape precip_source so rain and snow are stacked into one column, labeled by type.
+    precip_long = precip_source.melt(
+        id_vars=["city_name", "month_day"],
+        value_vars=["rainfall_sum", "snowfall_sum"],
+        var_name="precip_type",
+        value_name="amount",
+    )
+
+    precip_chart = alt.Chart(precip_long).mark_bar().encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("amount:Q", title="Avg precipitation (mm)", stack=None),
+        color=alt.Color(
+            "precip_type:N",
+            title="Rain vs. Snow",
+            scale=alt.Scale(domain=["rainfall_sum", "snowfall_sum"], range=["#1f77b4", "#7f7f7f"]),
+        ),
+        xOffset="precip_type:N",
+        tooltip=["city_name", "month_day", "precip_type", "amount"],
+    ).properties(title="Average Rain and Snow by Day", width=600, height=200)
+
+    alt.vconcat(scatter, weather_boxes, precip_chart).resolve_scale(color="independent")
     return
 
 
