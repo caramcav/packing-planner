@@ -34,6 +34,7 @@ def _(duckdb, mo):
         value="",
         placeholder="For example: hiking, work meetings, or a beach vacation",
     )
+    second_leg_checkbox = mo.ui.checkbox(label="Add a second leg?", value=False)
 
     mo.vstack([
         mo.md("Choose the first leg of your trip."),
@@ -41,73 +42,114 @@ def _(duckdb, mo):
         start_input,
         end_input,
         trip_input,
+        second_leg_checkbox
     ])
-    return city_input, connection, end_input, start_input, trip_input
+    return (
+        city_input,
+        city_names,
+        connection,
+        end_input,
+        second_leg_checkbox,
+        start_input,
+        trip_input,
+    )
 
 
 @app.cell
-def _(city_input, connection, end_input, mo, pd, start_input):
-    itinerary_dates = pd.date_range(start=start_input.value, end=end_input.value)
-    itinerary = pd.DataFrame({
-        "city_name": [city_input.value] * len(itinerary_dates),
-        "date": itinerary_dates,
-    })
+def _(city_names, mo):
+    second_city_input = mo.ui.dropdown(options=city_names, value=city_names[0], label="City (leg 2)")
+    second_start_input = mo.ui.date(value="2026-06-06", label="Start date (leg 2)")
+    second_end_input = mo.ui.date(value="2026-06-10", label="End date (leg 2)")
 
-    # The itinerary is the first table in the join. It has one row per date.
-    itinerary_count = len(itinerary)
+    mo.vstack([
+        mo.md("Second leg (only used if the checkbox above is checked)."),
+        second_city_input,
+        second_start_input,
+        second_end_input,
+    ])
+    return second_city_input, second_end_input, second_start_input
 
-    # User values are parameters: ? protects the query and keeps names out of SQL text.
-    city_rows = connection.execute(
-        """
-        SELECT city_id, city_name, state, latitude, longitude
-        FROM Cities
-        WHERE city_name = ?
-        """,
-        [city_input.value],
-    ).fetchdf()
 
-    city_join_count = len(itinerary.merge(city_rows, on="city_name", how="inner"))
+@app.cell
+def _(
+    city_input,
+    connection,
+    end_input,
+    mo,
+    pd,
+    second_city_input,
+    second_end_input,
+    second_leg_checkbox,
+    second_start_input,
+    start_input,
+):
+    # Collect leg 1, and leg 2 only if the checkbox is checked
+    legs = [{"city": city_input.value, "start": start_input.value, "end": end_input.value}]
+    if second_leg_checkbox.value:
+        legs.append({"city": second_city_input.value, "start": second_start_input.value, "end": second_end_input.value})
 
-    month_day_rows = [date.strftime("%m-%d") for date in itinerary_dates]
-    placeholders = ",".join(["?" for _ in month_day_rows])
+    itinerary_frames = []
+    result_frames = []
+    itinerary_count = 0
+    city_join_count = 0
 
-    result = connection.execute(
-        f"""
-        WITH daily_summary AS (
-            SELECT
-                c.city_name,
-                strftime(w.date, '%m-%d') AS month_day,
-                MODE(w.weather_code) AS weather_code,
-                ROUND(AVG(w.temperature_2m_min), 1) AS temperature_2m_min,
-                ROUND(AVG(w.temperature_2m_max), 1) AS temperature_2m_max,
-                ROUND(AVG(w.apparent_temperature_min), 1) AS apparent_temperature_min,
-                ROUND(AVG(w.apparent_temperature_max), 1) AS apparent_temperature_max,
-                ROUND(AVG(w.precipitation_sum), 1) AS precipitation_sum,
-                ROUND(AVG(w.snowfall_sum),1) AS snowfall_sum,
-                COUNT(*) AS years_of_data
-            FROM Cities AS c
-            JOIN Daily_Weather AS w ON c.city_id = w.city_id
-            WHERE c.city_name = ?
-              AND strftime(w.date, '%m-%d') IN ({placeholders})
-            GROUP BY c.city_name, strftime(w.date, '%m-%d')
-        )
-        -- weather_code joins to Weather_Codes to turn the number into a description
-        SELECT daily_summary.*, wc.description AS weather_description
-        FROM daily_summary
-        LEFT JOIN Weather_Codes AS wc ON daily_summary.weather_code = wc.weather_code
-        ORDER BY month_day
-        """,
-        [city_input.value] + month_day_rows,
-    ).fetchdf()
+    for leg in legs:
+        leg_dates = pd.date_range(start=leg["start"], end=leg["end"])
+        leg_itinerary = pd.DataFrame({
+            "city_name": [leg["city"]] * len(leg_dates),
+            "date": leg_dates,
+        })
+        itinerary_frames.append(leg_itinerary)
+        itinerary_count += len(leg_itinerary)
 
-    # The result can cover only dates that exist in the ten-year historical database.
+        city_rows = connection.execute(
+            "SELECT city_id, city_name, state, latitude, longitude FROM Cities WHERE city_name = ?",
+            [leg["city"]],
+        ).fetchdf()
+        city_join_count += len(leg_itinerary.merge(city_rows, on="city_name", how="inner"))
+
+        month_day_rows = [date.strftime("%m-%d") for date in leg_dates]
+        placeholders = ",".join(["?" for _ in month_day_rows])
+
+        leg_result = connection.execute(
+            f"""
+            WITH daily_summary AS (
+                SELECT
+                    c.city_name,
+                    strftime(w.date, '%m-%d') AS month_day,
+                    MODE(w.weather_code) AS weather_code,
+                    ROUND(AVG(w.temperature_2m_min), 1) AS temperature_2m_min,
+                    ROUND(AVG(w.temperature_2m_max), 1) AS temperature_2m_max,
+                    ROUND(AVG(w.apparent_temperature_min), 1) AS apparent_temperature_min,
+                    ROUND(AVG(w.apparent_temperature_max), 1) AS apparent_temperature_max,
+                    ROUND(AVG(w.precipitation_sum), 1) AS precipitation_sum,
+                    ROUND(AVG(w.snowfall_sum), 1) AS snowfall_sum,
+                    COUNT(*) AS years_of_data
+                FROM Cities AS c
+                JOIN Daily_Weather AS w ON c.city_id = w.city_id
+                WHERE c.city_name = ?
+                  AND strftime(w.date, '%m-%d') IN ({placeholders})
+                GROUP BY c.city_name, strftime(w.date, '%m-%d')
+            )
+            SELECT daily_summary.*, wc.description AS weather_description
+            FROM daily_summary
+            LEFT JOIN Weather_Codes AS wc ON daily_summary.weather_code = wc.weather_code
+            ORDER BY month_day
+            """,
+            [leg["city"]] + month_day_rows,
+        ).fetchdf()
+        result_frames.append(leg_result)
+
+    itinerary = pd.concat(itinerary_frames, ignore_index=True)
+    result = pd.concat(result_frames, ignore_index=True)
+
     mo.vstack([
         mo.md(
             f"**Before join:** {itinerary_count} itinerary rows.  "
             f"**After city join:** {city_join_count} rows.  "
             f"**After weather join:** {len(result)} rows."
         ),
-        mo.md("**Join explanation:** Itinerary data joins to Cities on `city_name` to obtain `city_id`. `city_id` then joins to Daily_Weather, bringing in the weather for each date."),
+        mo.md("**Join explanation:** Each leg's itinerary joins to Cities on `city_name` to obtain `city_id`. `city_id` then joins to Daily_Weather, bringing in the weather for each date."),
         mo.ui.table(result) if len(result) else mo.md("No historical rows match these exact dates."),
     ])
     return (result,)
