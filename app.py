@@ -22,6 +22,8 @@ def _():
 
 @app.cell
 def _(duckdb, mo):
+    #Create user interface, including buttons for adding details for trip (dates and cities)
+
     mo.md("# Weather-Based Packing Planner")
 
     connection = duckdb.connect("db/database.duckdb", read_only=True)
@@ -249,6 +251,43 @@ def _(load_dotenv, mo, os):
 
 
 @app.cell
+def _(MODEL, client):
+    #Creating list of overall categories for trips that AI model will classify via classify_trip function
+    TRIP_CATEGORIES = ["beach", "business", "hiking", "winter_sports", "sightseeing", "wedding","family","other"]
+
+    def classify_trip(trip_intention):
+        category_list = ", ".join(TRIP_CATEGORIES)
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=10,
+            system=f"Reply with exactly one word from this list, and nothing else: {category_list}.",
+            messages=[
+                {"role": "user", "content": f"Trip intention: {trip_intention}"},
+            ],
+        )
+        for block in response.content:
+            if block.type == "text":
+                return block.text.strip().lower()
+        return "other"
+
+    return TRIP_CATEGORIES, classify_trip
+
+
+@app.cell
+def _(TRIP_CATEGORIES, classify_trip, mo, os, trip_input):
+    #run classify trip function
+    trip_category = ""
+
+    if trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
+        trip_category = classify_trip(trip_input.value)
+        if trip_category not in TRIP_CATEGORIES:
+            trip_category = "other"
+
+    mo.md(f"**Trip category:** {trip_category}" if trip_category else "Enter a trip intention to classify it.")
+    return
+
+
+@app.cell
 def _(MODEL, client, mo, os, result, trip_input):
     packing_text = ""
 
@@ -282,6 +321,166 @@ def _(MODEL, client, mo, os, result, trip_input):
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
     ai_output
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md("""
+    ## Testing the AI Packing Recommendations
+
+    This section defines synthetic weather scenarios (hot, cold, rainy, mixed, mild)
+    with known expected packing items, runs each through the same AI call used above,
+    and checks whether the output matches expectations. A second AI call then checks
+    whether the generated items are sensible (valid) packing items.
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Testing AI categorization of trip intention
+    """)
+    return
+
+
+@app.cell
+def _():
+    category_test_cases = [
+        {"trip_intention": "lying on the beach all day", "expected_category": ["beach"]},
+        {"trip_intention": "walking around a city downtown", "expected_category": ["sightseeing"]},
+        {"trip_intention": "work meetings and some sightseeing", "expected_category": ["business", "sightseeing"]},
+        {"trip_intention": "hiking in the mountains", "expected_category": ["hiking"]},
+        {"trip_intention": "casual sightseeing", "expected_category": ["sightseeing"]},
+    ]
+    return (category_test_cases,)
+
+
+@app.cell
+def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
+    mo.stop(mo.app_meta().mode == "run")
+
+    category_test_results = []
+
+    for case in category_test_cases:
+        predicted = classify_trip(case["trip_intention"])
+        if predicted not in TRIP_CATEGORIES:
+            predicted = "other"
+        passed = predicted in case["expected_category"]
+
+        category_test_results.append({
+            "trip_intention": case["trip_intention"],
+            "expected": case["expected_category"],
+            "predicted": predicted,
+            "passed": passed,
+        })
+
+    pd.DataFrame(category_test_results)
+    return
+
+
+@app.cell
+def _():
+    #test scenarios to make sure recommended items make sense for specific weather sce
+
+    test_scenarios = [
+        {
+            "name": "hot_sunny",
+            "trip_intention": "lying on the beach all day",
+            "weather": {
+                "city_name": "TestCity",
+                "month_day": "07-01",
+                "weather_code": 0,
+                "temperature_2m_min": 75.0,
+                "temperature_2m_max": 95.0,
+                "apparent_temperature_min": 78.0,
+                "apparent_temperature_max": 100.0,
+                "precipitation_sum": 0.0,
+                "snowfall_sum": 0.0,
+                "years_of_data": 10,
+                "weather_description": "Clear sky",
+            },
+            "expect_present": ["sunscreen", "sunglasses", "shorts"],
+            "expect_absent": ["snow", "coat", "umbrella"],
+        },
+        {
+            "name": "cold_snowy",
+            "trip_intention": "walking around a city downtown",
+            "weather": {
+                "city_name": "TestCity",
+                "month_day": "01-15",
+                "weather_code": 71,
+                "temperature_2m_min": 10.0,
+                "temperature_2m_max": 25.0,
+                "apparent_temperature_min": 0.0,
+                "apparent_temperature_max": 15.0,
+                "precipitation_sum": 5.0,
+                "snowfall_sum": 5.0,
+                "years_of_data": 10,
+                "weather_description": "Snow fall",
+            },
+            "expect_present": ["coat", "gloves", "boots"],
+            "expect_absent": ["shorts", "sunscreen"],
+        },
+        {
+            "name": "rainy",
+            "trip_intention": "work meetings and some sightseeing",
+            "weather": {
+                "city_name": "TestCity",
+                "month_day": "04-10",
+                "weather_code": 61,
+                "temperature_2m_min": 55.0,
+                "temperature_2m_max": 65.0,
+                "apparent_temperature_min": 52.0,
+                "apparent_temperature_max": 63.0,
+                "precipitation_sum": 20.0,
+                "snowfall_sum": 0.0,
+                "years_of_data": 10,
+                "weather_description": "Rain",
+            },
+            "expect_present": ["umbrella", "raincoat"],
+            "expect_absent": ["shorts", "snow"],
+        },
+        {
+            "name": "mixed",
+            "trip_intention": "hiking in the mountains",
+            "weather": {
+                "city_name": "TestCity",
+                "month_day": "10-05",
+                "weather_code": 3,
+                "temperature_2m_min": 35.0,
+                "temperature_2m_max": 60.0,
+                "apparent_temperature_min": 30.0,
+                "apparent_temperature_max": 58.0,
+                "precipitation_sum": 3.0,
+                "snowfall_sum": 1.0,
+                "years_of_data": 10,
+                "weather_description": "Overcast",
+            },
+            "expect_present": ["layers", "jacket"],
+            "expect_absent": ["shorts", "sunscreen"],
+        },
+        {
+            "name": "mild",
+            "trip_intention": "casual sightseeing",
+            "weather": {
+                "city_name": "TestCity",
+                "month_day": "05-15",
+                "weather_code": 1,
+                "temperature_2m_min": 60.0,
+                "temperature_2m_max": 72.0,
+                "apparent_temperature_min": 58.0,
+                "apparent_temperature_max": 70.0,
+                "precipitation_sum": 0.0,
+                "snowfall_sum": 0.0,
+                "years_of_data": 10,
+                "weather_description": "Mainly clear",
+            },
+            "expect_present": ["light jacket"],
+            "expect_absent": ["snow boots", "heavy coat"],
+        },
+    ]
     return
 
 
