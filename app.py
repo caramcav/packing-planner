@@ -215,8 +215,8 @@ def _(alt, result):
 
 @app.cell
 def _(load_dotenv, mo, os):
-    _env_file = mo.notebook_dir().parent / ".env"
-    _gitignore = mo.notebook_dir().parent / ".gitignore"
+    _env_file = mo.notebook_dir() / ".env"
+    _gitignore = mo.notebook_dir() / ".gitignore"
     mo.stop(
         not _gitignore.exists() or ".env" not in _gitignore.read_text().split(),
         "Add the line .env to .gitignore in the root folder and commit it, as step 2 describes.",
@@ -257,7 +257,11 @@ def _(MODEL, client, mo, os, result, trip_input):
                 },
             ],
         )
-        packing_text = response.content[0].text  # Anthropic returns a list of content blocks; we take the text from the first one.
+        # Reasoning models like this one return multiple block types (e.g. ThinkingBlock); we find the TextBlock.
+        for _block in response.content:
+            if _block.type == "text":
+                packing_text = _block.text
+                break
 
     if not trip_input.value:
         ai_output = mo.md("Enter a trip intention to prepare the AI packing recommendation.")
