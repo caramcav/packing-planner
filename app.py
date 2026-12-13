@@ -16,7 +16,7 @@ def _():
     import altair as alt
 
     load_dotenv()
-    return alt, duckdb, mo, os, pd
+    return alt, duckdb, load_dotenv, mo, os, pd
 
 
 @app.cell
@@ -214,37 +214,57 @@ def _(alt, result):
 
 
 @app.cell
-def _(mo, os, result, trip_input):
+def _(load_dotenv, mo, os):
+    _env_file = mo.notebook_dir().parent / ".env"
+    _gitignore = mo.notebook_dir().parent / ".gitignore"
+    mo.stop(
+        not _gitignore.exists() or ".env" not in _gitignore.read_text().split(),
+        "Add the line .env to .gitignore in the root folder and commit it, as step 2 describes.",
+    )
+    mo.stop(not _env_file.exists(), "Make .env in the root folder, as step 3 describes.")
+
+    load_dotenv(_env_file, override=True)
+    mo.stop(
+        not os.environ.get("OPENROUTER_API_KEY"),
+        "Add the line to .env, as step 3 describes.",
+    )
+    import anthropic
+
+    MODEL = "deepseek/deepseek-v4.1-flash-1017"
+    client = anthropic.Anthropic(
+        api_key=os.environ["OPENROUTER_API_KEY"],
+        base_url="https://openrouter.ai/api",
+    )
+    "The client is ready."
+    return MODEL, client
+
+
+@app.cell
+def _(MODEL, client, mo, os, result, trip_input):
     packing_text = ""
 
-    if trip_input.value and len(result) and os.getenv("OPENAI_API_KEY"):
-        from openai import OpenAI
-
-        # This AI step sends the weather summary and trip intention to the model.
-        # The model is asked only for practical packing items, not medical advice.
+    if trip_input.value and len(result) and os.environ.get("OPENROUTER_API_KEY"):
+        # Sends the weather summary and trip intention to the model.
         weather_summary = result.to_string(index=False)
-        client = OpenAI()
-        response = client.chat.completions.create(
-            model="gpt-4.1-mini",
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=1024,
+            system="Create a concise packing list from the supplied historical weather and trip intention. Return broad categories and item types, and say when an item is conditional.",
             messages=[
-                {
-                    "role": "system",
-                    "content": "Create a concise packing list from the supplied historical weather and trip intention. Return broad categories and item types, and say when an item is conditional.",
-                },
                 {
                     "role": "user",
                     "content": f"Trip intention: {trip_input.value}\n\nHistorical weather:\n{weather_summary}",
                 },
             ],
         )
-        packing_text = response.choices[0].message.content
+        packing_text = response.content[0].text  # Anthropic returns a list of content blocks; we take the text from the first one.
 
     if not trip_input.value:
         ai_output = mo.md("Enter a trip intention to prepare the AI packing recommendation.")
     elif len(result) == 0:
         ai_output = mo.md("Weather rows are needed before the AI packing recommendation can be created.")
-    elif not os.getenv("OPENAI_API_KEY"):
-        ai_output = mo.md("Set OPENAI_API_KEY in `.env` to enable the AI packing recommendation.")
+    elif not os.environ.get("OPENROUTER_API_KEY"):
+        ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
