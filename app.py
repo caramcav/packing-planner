@@ -13,8 +13,10 @@ def _():
     import pandas as pd
     from dotenv import load_dotenv
 
+    import altair as alt
+
     load_dotenv()
-    return duckdb, mo, os, pd
+    return alt, duckdb, mo, os, pd
 
 
 @app.cell
@@ -153,6 +155,37 @@ def _(
         mo.ui.table(result) if len(result) else mo.md("No historical rows match these exact dates."),
     ])
     return (result,)
+
+
+@app.cell
+def _(alt, result):
+    # Reshape result so min and max temps are stacked into one column, labeled by type.
+    # This lets a single scatterplot show both min and max points, colored differently.
+    temps_long = result.melt(
+        id_vars=["city_name", "month_day", "weather_description"],
+        value_vars=["temperature_2m_min", "temperature_2m_max"],
+        var_name="temp_type",
+        value_name="temperature",
+    )
+
+    scatter = alt.Chart(temps_long).mark_circle(size=80, opacity=0.8).encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("temperature:Q", title="Temperature"),
+        color=alt.Color("temp_type:N", title="Min/Max"),
+        shape=alt.Shape("city_name:N", title="City"),
+        tooltip=["city_name", "month_day", "temp_type", "temperature"],
+    ).properties(title="Average Min/Max Temperatures by Day", width=600, height=300)
+
+    # One box per day per city, colored by the most common weather description.
+    weather_boxes = alt.Chart(result).mark_rect().encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("city_name:N", title="City"),
+        color=alt.Color("weather_description:N", title="Weather"),
+        tooltip=["city_name", "month_day", "weather_description"],
+    ).properties(title="Most Likely Weather", width=600, height=100)
+
+    alt.vconcat(scatter, weather_boxes)
+    return
 
 
 @app.cell
