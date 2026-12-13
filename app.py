@@ -77,12 +77,12 @@ def _(city_input, connection, end_input, mo, pd, start_input):
             c.city_name,
             strftime(w.date, '%m-%d') AS month_day,
             MODE(w.weather_code) AS weather_code,
-            AVG(w.temperature_2m_min) AS temperature_2m_min,
-            AVG(w.temperature_2m_max) AS temperature_2m_max,
-            AVG(w.apparent_temperature_min) AS apparent_temperature_min,
-            AVG(w.apparent_temperature_max) AS apparent_temperature_max,
-            AVG(w.precipitation_sum) AS precipitation_sum,
-            AVG(w.snowfall_sum) AS snowfall_sum,
+            ROUND(AVG(w.temperature_2m_min), 1) AS temperature_2m_min,
+            ROUND(AVG(w.temperature_2m_max), 1) AS temperature_2m_max,
+            ROUND(AVG(w.apparent_temperature_min), 1) AS apparent_temperature_min,
+            ROUND(AVG(w.apparent_temperature_max), 1) AS apparent_temperature_max,
+            ROUND(AVG(w.precipitation_sum), 1) AS precipitation_sum,
+            ROUND(AVG(w.snowfall_sum),1) AS snowfall_sum,
             COUNT(*) AS years_of_data
         FROM Cities AS c
         JOIN Daily_Weather AS w ON c.city_id = w.city_id
