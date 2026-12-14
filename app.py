@@ -288,7 +288,7 @@ def _(MODEL, client):
             if block.type == "text":
                 text = block.text.strip().lower()
                 break
-        print("RAW MODEL REPLY:", text)   # add this line temporarily
+        #print("RAW MODEL REPLY:", text)   # add this line temporarily, use to check raw output of categorization
 
         categories = []
         for word in text.split(","):
@@ -308,7 +308,7 @@ def _(MODEL, client):
 
         return categories
 
-    return TRIP_CATEGORIES, classify_trip
+    return (classify_trip,)
 
 
 @app.cell
@@ -332,7 +332,7 @@ def _(MODEL, client, mo, os, result, trip_input):
         weather_summary = result.to_string(index=False)
         response = client.messages.create(
             model=MODEL,
-            max_tokens=1024,
+            max_tokens=2000,
             system="Create a packing list from the supplied historical weather and trip intention. "
         "Respond with ONLY valid JSON, no other text, shaped like this: "
         '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
@@ -361,7 +361,6 @@ def _(MODEL, client, mo, os, result, trip_input):
     else:
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
-    ai_output
     return (packing_text,)
 
 
@@ -410,14 +409,21 @@ def _():
         {"trip_intention": "lying on the beach all day", "expected_category": ["beach"]},
         {"trip_intention": "walking around a city downtown", "expected_category": ["sightseeing"]},
         {"trip_intention": "work meetings and some sightseeing", "expected_category": ["business", "sightseeing"]},
-        {"trip_intention": "hiking in the mountains", "expected_category": ["hiking"]},
-        {"trip_intention": "casual sightseeing", "expected_category": ["sightseeing"]},
+        {"trip_intention": "going through trails in the mountains", "expected_category": ["hiking"]},
+        {"trip_intention": "exploring historic sites in the cities", "expected_category": ["sightseeing"]},
+        {"trip_intention": "seeing my grandmother", "expected_category": ["family"]},
+        {"trip_intention": "hanging out by the ocean", "expected_category": ["beach"]},
+        {"trip_intention": "meeting with potential investors", "expected_category": ["business"]},
+        {"trip_intention": "going to Vail Resorts", "expected_category": ["winter_sports"]},
+        {"trip_intention": "going to see my friends get married", "expected_category": ["wedding"]},
     ]
-    return (category_test_cases,)
 
 
-@app.cell
-def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
+    return
+
+
+app._unparsable_cell(
+    r"""
     mo.stop(mo.app_meta().mode == "run")
 
     category_test_results = []
@@ -432,7 +438,7 @@ def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
             valid_predicted = ["other"]
         predicted = valid_predicted
 
-        passed = any(p in case["expected_category"] for p in predicted)    
+    passed = any(p in case["expected_category"] for p in predicted)    
 
         category_test_results.append({
             "trip_intention": case["trip_intention"],
@@ -442,7 +448,9 @@ def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
         })
 
     pd.DataFrame(category_test_results)
-    return
+    """,
+    name="_"
+)
 
 
 @app.cell
