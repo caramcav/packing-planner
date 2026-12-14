@@ -259,31 +259,49 @@ def _(MODEL, client):
         category_list = ", ".join(TRIP_CATEGORIES)
         response = client.messages.create(
             model=MODEL,
-            max_tokens=50,
-            system=f"Reply with exactly one word from this list, and nothing else: {category_list}.",
+            max_tokens=100,
+            system=f"Reply with one or more comma-separated words from this list, and nothing else: {category_list}.",
             messages=[
                 {"role": "user", "content": f"Trip intention: {trip_intention}"},
             ],
         )
+        text = ""
         for block in response.content:
             if block.type == "text":
-                return block.text.strip().lower()
-        return "other"
+                text = block.text.strip().lower()
+                break
+        print("RAW MODEL REPLY:", text)   # add this line temporarily
+
+        categories = []
+        for word in text.split(","):
+            word = word.strip()
+            if word in TRIP_CATEGORIES:
+                categories.append(word)
+
+        non_other = []
+        for c in categories:
+            if c != "other":
+                non_other.append(c)
+
+        if non_other:
+            categories = non_other
+        elif not categories:
+            categories = ["other"]
+
+        return categories
 
     return TRIP_CATEGORIES, classify_trip
 
 
 @app.cell
-def _(TRIP_CATEGORIES, classify_trip, mo, os, trip_input):
+def _(classify_trip, mo, os, trip_input):
     #run classify trip function
-    trip_category = ""
+    trip_category = []
 
     if trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
         trip_category = classify_trip(trip_input.value)
-        if trip_category not in TRIP_CATEGORIES:
-            trip_category = "other"
 
-    mo.md(f"**Trip category:** {trip_category}" if trip_category else "Enter a trip intention to classify it.")
+    mo.md(f"**Trip category:** {', '.join(trip_category)}" if trip_category else "Enter a trip intention to classify it.")
     return
 
 
@@ -297,7 +315,11 @@ def _(MODEL, client, mo, os, result, trip_input):
         response = client.messages.create(
             model=MODEL,
             max_tokens=1024,
-            system="Create a concise packing list from the supplied historical weather and trip intention. Return broad categories and item types, and say when an item is conditional.",
+            system="Create a packing list from the supplied historical weather and trip intention. "
+        "Respond with ONLY valid JSON, no other text, shaped like this: "
+        '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
+        "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
+        "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)",
             messages=[
                 {
                     "role": "user",
@@ -321,6 +343,37 @@ def _(MODEL, client, mo, os, result, trip_input):
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
     ai_output
+    return (packing_text,)
+
+
+@app.cell
+def _(packing_text):
+    import json
+
+    packing_items = {}
+    if packing_text:
+        try:
+            packing_items = json.loads(packing_text)
+        except json.JSONDecodeError:
+            packing_items = {}
+    return (packing_items,)
+
+
+@app.cell
+def _(mo, packing_items):
+    packing_checkboxes = []
+    category_blocks = []
+
+    for category in packing_items:
+        items = packing_items[category]
+        boxes_for_category = []
+        for item in items:
+            box = mo.ui.checkbox(label=item, value=False)
+            packing_checkboxes.append(box)
+            boxes_for_category.append(box)
+        category_blocks.append(mo.vstack([mo.md(f"**{category}**")] + boxes_for_category))
+
+    mo.vstack(category_blocks)
     return
 
 
@@ -365,9 +418,15 @@ def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
 
     for case in category_test_cases:
         predicted = classify_trip(case["trip_intention"])
-        if predicted not in TRIP_CATEGORIES:
-            predicted = "other"
-        passed = predicted in case["expected_category"]
+        valid_predicted = []
+        for p in predicted:
+            if p in TRIP_CATEGORIES:
+                valid_predicted.append(p)
+        if not valid_predicted:
+            valid_predicted = ["other"]
+        predicted = valid_predicted
+
+        passed = any(p in case["expected_category"] for p in predicted)    
 
         category_test_results.append({
             "trip_intention": case["trip_intention"],
