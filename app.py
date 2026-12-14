@@ -323,8 +323,8 @@ def _(classify_trip, mo, os, trip_input):
     return
 
 
-@app.cell
-def _(MODEL, client, mo, os, result, trip_input):
+app._unparsable_cell(
+    r"""
     packing_text = ""
 
     if trip_input.value and len(result) and os.environ.get("OPENROUTER_API_KEY"):
@@ -339,7 +339,8 @@ def _(MODEL, client, mo, os, result, trip_input):
                 "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
                 "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
                 "Depending on the total days on the trip, provide recommended number of each item"
-                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend",
+                ""For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella"
+                "For jackets, specify whether they should be light, medium, or heavy",
             messages=[
                 {
                     "role": "user",
@@ -362,7 +363,9 @@ def _(MODEL, client, mo, os, result, trip_input):
     else:
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
-    return (packing_text,)
+    """,
+    name="_"
+)
 
 
 @app.cell
@@ -396,16 +399,9 @@ def _(mo, packing_items):
     return
 
 
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    Testing AI categorization of trip intention
-    """)
-    return
-
-
 @app.cell
 def _():
+    #Testing AI categorization of trip intention
     category_test_cases = [
         {"trip_intention": "lying on the beach all day", "expected_category": ["beach"]},
         {"trip_intention": "walking around a city downtown", "expected_category": ["sightseeing"]},
@@ -567,6 +563,7 @@ def _(MODEL, client, mo, pd, test_scenarios):
     synonym_groups = {
         "coat": ["coat", "jacket", "parka"],
         "winter boots": ["snow boots"],
+        "raincoat": ["rain coat", "rain jacket", "rainjacket"],
     }
 
     for scenario in test_scenarios:
@@ -582,7 +579,8 @@ def _(MODEL, client, mo, pd, test_scenarios):
                 "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
                 "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
                 "Depending on the total days on the trip, provide recommended number of each item"
-                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend",
+                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella"
+            "For jackets, specify whether they should be light, medium, or heavy",
             messages=[
                 {
                     "role": "user",
