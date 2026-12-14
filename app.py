@@ -308,7 +308,7 @@ def _(MODEL, client):
 
         return categories
 
-    return (classify_trip,)
+    return TRIP_CATEGORIES, classify_trip
 
 
 @app.cell
@@ -419,11 +419,11 @@ def _():
     ]
 
 
-    return
+    return (category_test_cases,)
 
 
-app._unparsable_cell(
-    r"""
+@app.cell
+def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
     mo.stop(mo.app_meta().mode == "run")
 
     category_test_results = []
@@ -438,7 +438,7 @@ app._unparsable_cell(
             valid_predicted = ["other"]
         predicted = valid_predicted
 
-    passed = any(p in case["expected_category"] for p in predicted)    
+        passed = any(p in case["expected_category"] for p in predicted)    
 
         category_test_results.append({
             "trip_intention": case["trip_intention"],
@@ -448,14 +448,12 @@ app._unparsable_cell(
         })
 
     pd.DataFrame(category_test_results)
-    """,
-    name="_"
-)
+    return
 
 
 @app.cell
 def _(mo):
-    #test scenarios to make sure recommended items make sense for specific weather sce
+    #test scenarios to make sure recommended items make sense for specific weather
     mo.stop(mo.app_meta().mode == "run")
 
     test_scenarios = [
@@ -555,6 +553,66 @@ def _(mo):
             "expect_absent": ["snow boots", "heavy coat"],
         },
     ]
+    return (test_scenarios,)
+
+
+@app.cell
+def _(MODEL, client, mo, pd, test_scenarios):
+    mo.stop(mo.app_meta().mode == "run")
+
+    weather_test_results = []
+
+    for scenario in test_scenarios:
+        weather_df = pd.DataFrame([scenario["weather"]])
+        _weather_summary = weather_df.to_string(index=False)
+
+        _response = client.messages.create(
+            model=MODEL,
+            max_tokens=2000,
+            system="Create a packing list from the supplied historical weather and trip intention. "
+                "Respond with ONLY valid JSON, no other text, shaped like this: "
+                '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
+                "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
+                "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
+                "Depending on the total days on the trip, provide recommended number of each item",
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Trip intention: {scenario['trip_intention']}\n\nHistorical weather:\n{_weather_summary}",
+                },
+            ],
+        )
+
+        packing_text_result = ""
+        for block in _response.content:
+            if block.type == "text":
+                packing_text_result = block.text
+                break
+
+        packing_text_lower = packing_text_result.lower()
+
+        present_found = []
+        for word in scenario["expect_present"]:
+            if word.lower() in packing_text_lower:
+                present_found.append(word)
+
+        absent_found = []
+        for word in scenario["expect_absent"]:
+            if word.lower() in packing_text_lower:
+                absent_found.append(word)
+
+        _passed = (len(present_found) == len(scenario["expect_present"])) and (len(absent_found) == 0)
+
+        weather_test_results.append({
+            "scenario": scenario["name"],
+            "expect_present": scenario["expect_present"],
+            "found_present": present_found,
+            "expect_absent": scenario["expect_absent"],
+            "found_absent_unexpectedly": absent_found,
+            "passed": _passed,
+        })
+
+    pd.DataFrame(weather_test_results)
     return
 
 
