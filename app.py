@@ -21,6 +21,19 @@ def _():
 
 
 @app.cell
+def _(mo):
+    mo.Html("""
+    <style>
+    .marimo-app {
+        background: linear-gradient(180deg, #4A90D9 0%, #A8D8F0 45%, #F5FAFF 100%);
+        min-height: 100vh;
+    }
+    </style>
+    """)
+    return
+
+
+@app.cell
 def _(duckdb, mo):
     #Create user interface, including buttons for adding details for trip (dates and cities)
 
@@ -319,7 +332,8 @@ def _(MODEL, client, mo, os, result, trip_input):
         "Respond with ONLY valid JSON, no other text, shaped like this: "
         '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
         "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
-        "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)",
+        "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
+        "Depending on the total days on the trip, provide recommended number of each item",
             messages=[
                 {
                     "role": "user",
@@ -377,19 +391,6 @@ def _(mo, packing_items):
     return
 
 
-@app.cell
-def _(mo):
-    mo.md("""
-    ## Testing the AI Packing Recommendations
-
-    This section defines synthetic weather scenarios (hot, cold, rainy, mixed, mild)
-    with known expected packing items, runs each through the same AI call used above,
-    and checks whether the output matches expectations. A second AI call then checks
-    whether the generated items are sensible (valid) packing items.
-    """)
-    return
-
-
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -440,8 +441,9 @@ def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
 
 
 @app.cell
-def _():
+def _(mo):
     #test scenarios to make sure recommended items make sense for specific weather sce
+    mo.stop(mo.app_meta().mode == "run")
 
     test_scenarios = [
         {
