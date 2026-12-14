@@ -179,6 +179,68 @@ def _(
 
 
 @app.cell
+def _(connection, mo, result):
+    mo.stop(mo.app_meta().mode == "run")
+
+    # Test to confirm numbers are correct for first day/city of the itinerary
+    check_row = result.iloc[0]
+    check_city = check_row["city_name"]
+    check_month_day = check_row["month_day"]
+
+    # Get this city's id
+    city_id_row = connection.execute(
+        "SELECT city_id FROM Cities WHERE city_name = ?", [check_city]
+    ).fetchdf()
+    check_city_id = int(city_id_row["city_id"][0])
+
+    # Pull every year's raw data for that same month-day, for that city
+    raw_rows = connection.execute(
+        "SELECT temperature_2m_min, temperature_2m_max, apparent_temperature_min, "
+        "apparent_temperature_max, precipitation_sum, snowfall_sum "
+        "FROM Daily_Weather WHERE city_id = ? AND strftime(date, '%m-%d') = ?",
+        [check_city_id, check_month_day],
+    ).fetchdf()
+
+    # Columns the SQL query averages and rounds to 1 decimal
+    columns_to_check = [
+        "temperature_2m_min",
+        "temperature_2m_max",
+        "apparent_temperature_min",
+        "apparent_temperature_max",
+        "precipitation_sum",
+        "snowfall_sum",
+    ]
+
+    print("City / day checked:", check_city, check_month_day)
+    print("Years of data found:", len(raw_rows))
+    print()
+
+    all_match = True
+    for column in columns_to_check:
+        total = 0
+        count = 0
+        for value in raw_rows[column]:
+            total += value
+            count += 1
+
+        manual_average = round(total / count, 1)
+        sql_average = check_row[column]
+        column_match = manual_average == sql_average
+
+        if not column_match:
+            all_match = False
+
+        print(column)
+        print("  Manual loop average:", manual_average)
+        print("  SQL query average:  ", sql_average)
+        print("  Match:", column_match)
+
+    print()
+    print("All parameters match:", all_match)
+    return
+
+
+@app.cell
 def _(alt, result):
     # Reshape result so min and max temps are stacked into one column, labeled by type.
     # This lets a single scatterplot show both min and max points, colored differently.
@@ -323,8 +385,8 @@ def _(classify_trip, mo, os, trip_input):
     return
 
 
-app._unparsable_cell(
-    r"""
+@app.cell
+def _(MODEL, client, mo, os, result, trip_input):
     packing_text = ""
 
     if trip_input.value and len(result) and os.environ.get("OPENROUTER_API_KEY"):
@@ -339,7 +401,7 @@ app._unparsable_cell(
                 "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
                 "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
                 "Depending on the total days on the trip, provide recommended number of each item"
-                ""For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella"
+                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
                 "For jackets, specify whether they should be light, medium, or heavy",
             messages=[
                 {
@@ -363,9 +425,7 @@ app._unparsable_cell(
     else:
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
 
-    """,
-    name="_"
-)
+    return (packing_text,)
 
 
 @app.cell
@@ -579,7 +639,7 @@ def _(MODEL, client, mo, pd, test_scenarios):
                 "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
                 "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
                 "Depending on the total days on the trip, provide recommended number of each item"
-                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella"
+                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
             "For jackets, specify whether they should be light, medium, or heavy",
             messages=[
                 {
