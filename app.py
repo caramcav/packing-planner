@@ -74,17 +74,22 @@ def _(duckdb, mo):
 
 
 @app.cell
-def _(city_names, mo):
+def _(city_names, mo, second_leg_checkbox):
     second_city_input = mo.ui.dropdown(options=city_names, value=city_names[0], label="City (leg 2)")
     second_start_input = mo.ui.date(value="2026-06-06", label="Start date (leg 2)")
     second_end_input = mo.ui.date(value="2026-06-10", label="End date (leg 2)")
 
-    mo.vstack([
-        mo.md("Second leg (only used if the checkbox above is checked)."),
-        second_city_input,
-        second_start_input,
-        second_end_input,
-    ])
+    if second_leg_checkbox.value:
+        second_leg_display = mo.vstack([
+            mo.md("Second leg"),
+            second_city_input,
+            second_start_input,
+            second_end_input,
+        ])
+    else:
+        second_leg_display = mo.md("")
+
+    second_leg_display
     return second_city_input, second_end_input, second_start_input
 
 
