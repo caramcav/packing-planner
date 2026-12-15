@@ -55,7 +55,7 @@ def _(duckdb, mo):
     second_leg_checkbox = mo.ui.checkbox(label="Add a second leg?", value=False)
 
     mo.vstack([
-        mo.md("Choose the first leg of your trip."),
+        mo.md("**Choose the first leg of your trip.**"),
         city_input,
         start_input,
         end_input,
@@ -81,7 +81,7 @@ def _(city_names, mo, second_leg_checkbox):
 
     if second_leg_checkbox.value:
         second_leg_display = mo.vstack([
-            mo.md("Second leg"),
+            mo.md("**Second leg**"),
             second_city_input,
             second_start_input,
             second_end_input,
@@ -166,13 +166,9 @@ def _(
     itinerary = pd.concat(itinerary_frames, ignore_index=True)
     result = pd.concat(result_frames, ignore_index=True)
 
+
     mo.vstack([
-        mo.md(
-            f"**Before join:** {itinerary_count} itinerary rows.  "
-            f"**After city join:** {city_join_count} rows.  "
-            f"**After weather join:** {len(result)} rows."
-        ),
-        mo.md("**Join explanation:** Each leg's itinerary joins to Cities on `city_name` to obtain `city_id`. `city_id` then joins to Daily_Weather, bringing in the weather for each date."),
+        mo.md("**Historical weather for dates of trip**"),
         mo.ui.table(result) if len(result) else mo.md("No historical rows match these exact dates."),
     ])
     return (result,)
