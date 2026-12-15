@@ -94,7 +94,7 @@ def _(city_names, mo, second_leg_checkbox):
 
 
 @app.cell
-def _(
+def sqlcell(
     city_input,
     connection,
     end_input,
@@ -111,29 +111,18 @@ def _(
     if second_leg_checkbox.value:
         legs.append({"city": second_city_input.value, "start": second_start_input.value, "end": second_end_input.value})
 
-    itinerary_frames = []
+    #Creates empty lists that will hold results of SQL query
     result_frames = []
-    itinerary_count = 0
-    city_join_count = 0
 
+    #For loop that loops through both legs. It starts by converting the date range to a list of each date, month/date without the year, that the itinerary covers. Then it adds placeholders with the correct number of ? that are required in the query to prevent SQL insertion. 
     for leg in legs:
         leg_dates = pd.date_range(start=leg["start"], end=leg["end"])
-        leg_itinerary = pd.DataFrame({
-            "city_name": [leg["city"]] * len(leg_dates),
-            "date": leg_dates,
-        })
-        itinerary_frames.append(leg_itinerary)
-        itinerary_count += len(leg_itinerary)
-
-        city_rows = connection.execute(
-            "SELECT city_id, city_name, state, latitude, longitude FROM Cities WHERE city_name = ?",
-            [leg["city"]],
-        ).fetchdf()
-        city_join_count += len(leg_itinerary.merge(city_rows, on="city_name", how="inner"))
-
         month_day_rows = [date.strftime("%m-%d") for date in leg_dates]
         placeholders = ",".join(["?" for _ in month_day_rows])
 
+     #leg_result is function that calls SQL query. The first input is the query, and the second input is a concatenated list of the relevant information- the city and each of the dates for one of the legs. This list will be added to the ?s in the query in the order they appear.
+    
+    #The first SQL query combines the cities/dates with the averaged weather data(including the mode for weather code) from the past ten years. This is possible since the month_days do not include the year, so all ten years in the data set will be selected as part of the query. Daily weather is joined on the Cities table using the city ID, and the relevant city name and dates are added using the inputted list. The results are grouped by city name and date, so the result of that query is one line per date for that leg of the trip. The weather description table is then joined on that "daily summary" table to add the description of the most likely weather code. A left join is used here to prevent the code from deleting the row if there wasn't a matching weather code in the weather code table. The output of the query is appended to the result_frames table, and if there's a second leg the loop will execute a second time for that leg. 
         leg_result = connection.execute(
             f"""
             WITH daily_summary AS (
@@ -163,9 +152,10 @@ def _(
         ).fetchdf()
         result_frames.append(leg_result)
 
-    itinerary = pd.concat(itinerary_frames, ignore_index=True)
-    result = pd.concat(result_frames, ignore_index=True)
+    #fetchdf()- returns results as pandas dataframe instead of another format
 
+
+    result = pd.concat(result_frames, ignore_index=True)
 
     mo.vstack([
         mo.md("**Historical weather for dates of trip**"),
@@ -197,7 +187,7 @@ def _(connection, mo, result):
         [check_city_id, check_month_day],
     ).fetchdf()
 
-    # Columns the SQL query averages and rounds to 1 decimal
+    # Columns that the SQL query averages and rounds to 1 decimal
     columns_to_check = [
         "temperature_2m_min",
         "temperature_2m_max",

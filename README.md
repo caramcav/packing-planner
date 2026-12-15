@@ -35,11 +35,18 @@ To enable AI packing recommendations, add `OPENAI_API_KEY=...` to a local `.env`
 
 Other sections in project description: 
 
-1. How to use it. The product's link, or the command that runs it if the deploy failed, and two or three sentences for the person it is for. Add the link to your walkthrough video when you submit it.
+1. How to use it. 
+
+Link to product: https://packing-planner.onrender.com/
+After going to the above link, input up to two cities you are travelling to, which dates you will be there, and the intention of your trip (visiting family, business trip, etc.). The tool will output a table of historical weather for those dates in those locations, some graphics showing some weather parameters, and an AI-generated packing list based on the historical weather and your visit intention. 
+
+ Add the link to your walkthrough video when you submit it.
 
 2. The person who tried it. Who they are, what they did with it, and what they asked.
 
 3. How I know these numbers are right. Take at least one number the product shows, compute it again in Python from the same data, with a loop or with polars, and compare it with what your SQL query gives.
+
+I added a block of code that manually loops through the weather data for the first chosen city on the first day. It uses two for loops- the outer one to go through each of the parameters that had been calculated by SQL, and an inner for loop to add together all of the values for each parameter and count the number of years of data. It then divides the total sum by the count of years to get the manual average. That manual average is compared to the average calculated by SQL to confirm the values match. 
 
 4. Your SQL join and your AI step. The SQL query with your join, and your AI step. For each, link to the cell and explain in your own words what it does and why.
 
