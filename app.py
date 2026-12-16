@@ -308,10 +308,10 @@ def _():
 
 
 @app.cell
-def _(mo):
-    mo.md("""
+def _(mo, result):
     mo.stop(len(result) == 0)
 
+    mo.md("""
     <h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Daily Weather Snapshot</h2>
     """)
     return
@@ -488,7 +488,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
 
     packing_text = call_packing_list()
 
-    _packing_heading = """<h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Packing Recommendation</h2>"""
+    _packing_heading = """<h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Recommended Packing List</h2>"""
 
     if not trip_input.value:
         ai_output = mo.md("Enter a trip intention to prepare the AI packing recommendation.")
@@ -497,7 +497,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
     elif not os.environ.get("OPENROUTER_API_KEY"):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
-        ai_output = mo.vstack([mo.Html(_packing_heading), mo.md(packing_text)])
+        ai_output = mo.Html(_packing_heading)
 
     ai_output
     return call_packing_list, packing_text
