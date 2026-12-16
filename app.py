@@ -134,7 +134,7 @@ def sqlcell(
     submit_button,
 ):
     #Prevent the SQL query from running prior to button being clicked
-    mo.stop(not submit_button.value, mo.md("Click **Submit trip details** above to calculate the trip weather."))
+    mo.stop(not submit_button.value, mo.md("Click **Ready to Travel!** above to get a prediction of trip weather and recommended packing list."))
 
     missing_leg1 = not city_input.value or not start_input.value or not end_input.value
     missing_leg2 = second_leg_checkbox.value and (not second_city_input.value or not second_start_input.value or not second_end_input.value)
@@ -351,7 +351,8 @@ def _(load_dotenv, mo, os):
         api_key=os.environ["OPENROUTER_API_KEY"],
         base_url="https://openrouter.ai/api",
     )
-    "The client is ready."
+
+    _status = "The client is ready."
     return MODEL, client
 
 
@@ -401,16 +402,25 @@ def ai_trip_intention(MODEL, client):
 @app.cell
 def _(classify_trip, mo, os, submit_button, trip_input):
     #Have classify trip button wait to until submit button is pushed
-    if submit_button.value and trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
-        trip_category = classify_trip(trip_input.value)
-
-    #run classify trip function
     trip_category = []
 
     if trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
         trip_category = classify_trip(trip_input.value)
 
-    mo.md(f"**Trip category:** {', '.join(trip_category)}" if trip_category else "Enter a trip intention to classify it.")
+    if submit_button.value and not trip_input.value:
+        _trip_category_message = mo.md("Enter a trip intention to classify it.")
+    elif trip_category:
+        _trip_category_message = mo.md(f"**Trip category:** {', '.join(trip_category)}")
+    else:
+        _trip_category_message = mo.md("")
+
+    _trip_category_message
+    return
+
+
+@app.cell
+def _(mo, packing_text):
+    mo.md("_Please wait as the agent prepares your personalized packing list..._") if not packing_text else mo.md("")
     return
 
 
