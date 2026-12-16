@@ -100,6 +100,7 @@ def _(city_input, mo, second_leg_checkbox, start_input, timedelta, trip_input):
 def _(city_names, mo):
     second_city_input = mo.ui.dropdown(options=city_names, value=None, label="City (leg 2)")
     second_start_input = mo.ui.date(value=None, label="Start date (leg 2)")
+
     return second_city_input, second_start_input
 
 
@@ -369,6 +370,14 @@ def _():
 
 
 @app.cell
+def _(mo):
+    mo.md("""
+    <h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Daily Weather Snapshot</h2>
+    """)
+    return
+
+
+@app.cell
 def _(get_weather_icon, mo, result):
     day_cards = []
 
@@ -539,6 +548,8 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
 
     packing_text = call_packing_list()
 
+    _packing_heading = """<h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Packing Recommendation</h2>"""
+
     if not trip_input.value:
         ai_output = mo.md("Enter a trip intention to prepare the AI packing recommendation.")
     elif len(result) == 0:
@@ -546,7 +557,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
     elif not os.environ.get("OPENROUTER_API_KEY"):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
-        ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
+        ai_output = mo.vstack([mo.Html(_packing_heading), mo.md(packing_text)])
     return call_packing_list, packing_text
 
 
