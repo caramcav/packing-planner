@@ -528,8 +528,8 @@ def _(mo, packing_items):
         items = packing_items[category]
         items_html = ""
         for item in items:
-            items_html = items_html + f"<label><input type='checkbox'> {item}</label><br>"
-        packing_list_html = packing_list_html + f"<h3>{category}</h3>{items_html}"
+            items_html = items_html + f"<label style='font-size:0.95em;'><input type='checkbox'> {item}</label><br>"
+        packing_list_html = packing_list_html + f"<h3 style='font-size:1.4em; font-weight:bold; margin-top:16px;'>{category}</h3>{items_html}"
 
     mo.Html(packing_list_html)
     return
