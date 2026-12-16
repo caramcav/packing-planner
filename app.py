@@ -427,25 +427,6 @@ def ai_trip_intention(MODEL, client):
 
 
 @app.cell
-def _(classify_trip, mo, os, submit_button, trip_input):
-    #Have classify trip button wait to until submit button is pushed
-    trip_category = []
-
-    if trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
-        trip_category = classify_trip(trip_input.value)
-
-    if submit_button.value and not trip_input.value:
-        _trip_category_message = mo.md("Enter a trip intention to classify it.")
-    elif trip_category:
-        _trip_category_message = mo.md(f"**Trip category:** {', '.join(trip_category)}")
-    else:
-        _trip_category_message = mo.md("")
-
-    _trip_category_message
-    return
-
-
-@app.cell
 def _(mo, packing_text):
     mo.md("_Please wait as the agent prepares your personalized packing list..._") if not packing_text else mo.md("")
     return
@@ -498,9 +479,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
         ai_output = mo.md(_packing_heading)
-
-    ai_output
-    return call_packing_list, packing_text
+    return ai_output, call_packing_list, packing_text
 
 
 @app.cell
@@ -513,24 +492,31 @@ def _(packing_text):
             packing_items = json.loads(packing_text)
         except json.JSONDecodeError:
             packing_items = {}
-    return (packing_items,)
+    return
 
 
 @app.cell
-def _(mo, packing_items):
-    packing_checkboxes = []
-    category_blocks = []
+def _(classify_trip, mo, os, submit_button, trip_input):
+    #Have classify trip button wait to until submit button is pushed
+    trip_category = []
 
-    for category in packing_items:
-        items = packing_items[category]
-        boxes_for_category = []
-        for item in items:
-            box = mo.ui.checkbox(label=item, value=False)
-            packing_checkboxes.append(box)
-            boxes_for_category.append(box)
-        category_blocks.append(mo.vstack([mo.md(f"**{category}**")] + boxes_for_category))
+    if trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
+        trip_category = classify_trip(trip_input.value)
 
-    mo.vstack(category_blocks)
+    if submit_button.value and not trip_input.value:
+        _trip_category_message = mo.md("Enter a trip intention to classify it.")
+    elif trip_category:
+        _trip_category_message = mo.md(f"**Your trip category/categories were identified as:** {', '.join(trip_category)}")
+    else:
+        _trip_category_message = mo.md("")
+
+    _trip_category_message
+    return
+
+
+@app.cell
+def _(ai_output):
+    ai_output
     return
 
 
