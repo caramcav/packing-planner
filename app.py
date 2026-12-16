@@ -345,6 +345,61 @@ def _(alt, result):
 
 
 @app.cell
+def _():
+    weather_icons = {
+        "clear": "☀️",
+        "sun": "☀️",
+        "cloud": "⛅",
+        "overcast": "☁️",
+        "fog": "🌫️",
+        "drizzle": "🌦️",
+        "rain": "🌧️",
+        "snow": "❄️",
+        "thunderstorm": "⛈️",
+    }
+
+    def get_weather_icon(description):
+        description_lower = description.lower()
+        for keyword in weather_icons:
+            if keyword in description_lower:
+                return weather_icons[keyword]
+        return "🌡️"
+
+    return (get_weather_icon,)
+
+
+@app.cell
+def _(get_weather_icon, mo, result):
+    day_cards = []
+
+    for _, row in result.iterrows():
+        icon = get_weather_icon(row["weather_description"])
+        card_html = f"""
+        <div style="background-color:white; border-radius:12px; padding:14px; width:140px;
+                    box-shadow:0 2px 6px rgba(0,0,0,0.15); text-align:center; margin:6px;">
+            <div style="font-weight:bold; font-size:0.9em;">{row['city_name']}</div>
+            <div style="color:#555; font-size:0.85em;">{row['month_day']}</div>
+            <div style="font-size:2em; margin:6px 0;">{icon}</div>
+            <div style="font-size:0.85em; color:#333;">{row['weather_description']}</div>
+            <div style="font-size:1.1em; font-weight:bold; margin-top:4px;">
+                {row['temperature_2m_max']}° / {row['temperature_2m_min']}°
+            </div>
+            <div style="font-size:0.75em; color:#666; margin-top:4px;">
+                Precip: {row['precipitation_sum']} mm
+            </div>
+        </div>
+        """
+        day_cards.append(card_html)
+
+    mo.Html(f"""
+    <div style="display:flex; flex-wrap:wrap; justify-content:center;">
+    {''.join(day_cards)}
+    </div>
+    """)
+    return
+
+
+@app.cell
 def _(load_dotenv, mo, os):
     _env_file = mo.notebook_dir() / ".env"
     _gitignore = mo.notebook_dir() / ".gitignore"
