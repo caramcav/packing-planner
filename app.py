@@ -364,7 +364,7 @@ def ai_trip_intention(MODEL, client):
         category_list = ", ".join(TRIP_CATEGORIES)
         response = client.messages.create(
             model=MODEL,
-            max_tokens=100,
+            max_tokens=1000,
             system=f"Reply with one or more comma-separated words from this list, and nothing else: {category_list}.",
             messages=[
                 {"role": "user", "content": f"Trip intention: {trip_intention}"},
@@ -434,7 +434,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
                     '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
                     "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
                     "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
-                    "Depending on the total days on the trip, provide recommended number of each item"
+                    "Based on the total number of days in the trip, calculate and provide one specific number for each item (e.g., '4 t-shirts'), not a range or a per-day guideline."
                     "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
                     "For jackets, specify whether they should be light, medium, or heavy",
                 messages=[
