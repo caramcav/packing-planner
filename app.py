@@ -310,6 +310,8 @@ def _():
 @app.cell
 def _(mo):
     mo.md("""
+    mo.stop(len(result) == 0)
+
     <h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Daily Weather Snapshot</h2>
     """)
     return
@@ -329,7 +331,7 @@ def _(get_weather_icon, mo, result):
             <div style="font-size:2em; margin:6px 0;">{icon}</div>
             <div style="font-size:0.85em; color:#333;">{row['weather_description']}</div>
             <div style="font-size:1.1em; font-weight:bold; margin-top:4px;">
-                {row['temperature_2m_max']}° / {row['temperature_2m_min']}°
+               {row['temperature_2m_min']}°F / {row['temperature_2m_max']}°F
             </div>
             <div style="font-size:0.75em; color:#666; margin-top:4px;">
                 Precip: {row['precipitation_sum']} mm
@@ -496,6 +498,8 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
         ai_output = mo.vstack([mo.Html(_packing_heading), mo.md(packing_text)])
+
+    ai_output
     return call_packing_list, packing_text
 
 
