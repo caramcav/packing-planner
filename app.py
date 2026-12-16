@@ -497,7 +497,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
     elif not os.environ.get("OPENROUTER_API_KEY"):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
-        ai_output = mo.Html(_packing_heading)
+        ai_output = mo.md(_packing_heading)
 
     ai_output
     return call_packing_list, packing_text
@@ -742,9 +742,9 @@ def _(call_packing_list, mo, pd, test_scenarios):
 
 
 @app.cell
-def _(mo):
+def _(mo, submit_button):
     explore_raw_data_button = mo.ui.run_button(label="Click here to explore the raw data for the historical weather!")
-    explore_raw_data_button
+    explore_raw_data_button if submit_button.value else mo.md("")
     return (explore_raw_data_button,)
 
 
