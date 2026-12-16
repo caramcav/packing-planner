@@ -44,9 +44,9 @@ def _(duckdb, mo):
         "SELECT city_name FROM Cities ORDER BY city_name"
     ).fetchdf()["city_name"].tolist()
 
-    city_input = mo.ui.dropdown(options=city_names, value=city_names[0], label="City")
-    start_input = mo.ui.date(value="2026-06-01", label="Start date")
-    end_input = mo.ui.date(value="2026-06-05", label="End date")
+    city_input = mo.ui.dropdown(options=city_names, value=None, label="City")
+    start_input = mo.ui.date(value=None, label="Start date")
+    end_input = mo.ui.date(value=None, label="End date")
     trip_input = mo.ui.text_area(
         label="What is the intention of your trip?",
         value="",
@@ -75,9 +75,9 @@ def _(duckdb, mo):
 
 @app.cell
 def _(city_names, mo, second_leg_checkbox):
-    second_city_input = mo.ui.dropdown(options=city_names, value=city_names[0], label="City (leg 2)")
-    second_start_input = mo.ui.date(value="2026-06-06", label="Start date (leg 2)")
-    second_end_input = mo.ui.date(value="2026-06-10", label="End date (leg 2)")
+    second_city_input = mo.ui.dropdown(options=city_names, value=None, label="City (leg 2)")
+    second_start_input = mo.ui.date(value=None, label="Start date (leg 2)")
+    second_end_input = mo.ui.date(value=None, label="End date (leg 2)")
 
     if second_leg_checkbox.value:
         second_leg_display = mo.vstack([
@@ -94,6 +94,13 @@ def _(city_names, mo, second_leg_checkbox):
 
 
 @app.cell
+def _(mo):
+    submit_button = mo.ui.run_button(label="Ready to travel!")
+    submit_button
+    return (submit_button,)
+
+
+@app.cell
 def sqlcell(
     city_input,
     connection,
@@ -105,7 +112,15 @@ def sqlcell(
     second_leg_checkbox,
     second_start_input,
     start_input,
+    submit_button,
 ):
+    #Prevent the SQL query from running prior to button being clicked
+    mo.stop(not submit_button.value, mo.md("Click **Submit trip details** above to calculate the trip weather."))
+
+    missing_leg1 = not city_input.value or not start_input.value or not end_input.value
+    missing_leg2 = second_leg_checkbox.value and (not second_city_input.value or not second_start_input.value or not second_end_input.value)
+    mo.stop(missing_leg1 or missing_leg2, mo.md("Please fill in city and dates for every leg before submitting."))
+
     # Collect leg 1, and leg 2 only if the checkbox is checked
     legs = [{"city": city_input.value, "start": start_input.value, "end": end_input.value}]
     if second_leg_checkbox.value:
@@ -360,7 +375,11 @@ def _(MODEL, client):
 
 
 @app.cell
-def _(classify_trip, mo, os, trip_input):
+def _(classify_trip, mo, os, submit_button, trip_input):
+    #Have classify trip button wait to until submit button is pushed
+    if submit_button.value and trip_input.value and os.environ.get("OPENROUTER_API_KEY"):
+        trip_category = classify_trip(trip_input.value)
+
     #run classify trip function
     trip_category = []
 
