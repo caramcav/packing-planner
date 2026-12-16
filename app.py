@@ -744,7 +744,7 @@ def _(call_packing_list, mo, pd, test_scenarios):
 
 @app.cell
 def _(mo, submit_button):
-    explore_raw_data_button = mo.ui.run_button(label="Click here to explore the raw data for the historical weather!")
+    explore_raw_data_button = mo.ui.run_button(label="Click here to explore the data for the historical weather!")
     explore_raw_data_button if submit_button.value else mo.md("")
     return (explore_raw_data_button,)
 
