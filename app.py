@@ -180,7 +180,7 @@ def sqlcell(
 
      #leg_result is function that calls SQL query. The first input is the query, and the second input is a concatenated list of the relevant information- the city and each of the dates for one of the legs. This list will be added to the ?s in the query in the order they appear.
     
-    #The first SQL query combines the cities/dates with the averaged weather data(including the mode for weather code) from the past ten years. This is possible since the month_days do not include the year, so all ten years in the data set will be selected as part of the query. Daily weather is joined on the Cities table using the city ID, and the relevant city name and dates are added using the inputted list. The results are grouped by city name and date, so the result of that query is one line per date for that leg of the trip. The weather description table is then joined on that "daily summary" table to add the description of the most likely weather code. A left join is used here to prevent the code from deleting the row if there wasn't a matching weather code in the weather code table. The output of the query is appended to the result_frames table, and if there's a second leg the loop will execute a second time for that leg. 
+    #A left join is used for the second join to prevent the code from deleting the row if there wasn't a matching weather code in the weather code table. The output of the query is appended to the result_frames table, and if there's a second leg the loop will execute a second time for that leg. 
         leg_result = connection.execute(
             f"""
             WITH daily_summary AS (
