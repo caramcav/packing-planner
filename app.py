@@ -212,13 +212,7 @@ def sqlcell(
 
     #fetchdf()- returns results as pandas dataframe instead of another format
 
-
     result = pd.concat(result_frames, ignore_index=True)
-
-    mo.vstack([
-        mo.md("**Historical weather for dates of trip**"),
-        mo.ui.table(result) if len(result) else mo.md("No historical rows match these exact dates."),
-    ])
     return (result,)
 
 
@@ -286,62 +280,6 @@ def _(connection, mo, result):
         print("  Match:", column_match)
 
     print(all_match)
-    return
-
-
-@app.cell
-def _(alt, result):
-    # Reshape result so min and max temps are stacked into one column, labeled by type.
-    # This lets a single scatterplot show both min and max points, colored differently.
-    temps_long = result.melt(
-        id_vars=["city_name", "month_day", "weather_description"],
-        value_vars=["temperature_2m_min", "temperature_2m_max"],
-        var_name="temp_type",
-        value_name="temperature",
-    )
-
-    scatter = alt.Chart(temps_long).mark_circle(size=80, opacity=0.8).encode(
-        x=alt.X("month_day:N", title="Date (MM-DD)"),
-        y=alt.Y("temperature:Q", title="Temperature (\u00b0F)"),
-        color=alt.Color("temp_type:N", title="Min/Max"),
-        shape=alt.Shape("city_name:N", title="City"),
-        tooltip=["city_name", "month_day", "temp_type", "temperature"],
-    ).properties(title="Average Min/Max Temperatures by Day", width=600, height=300)
-
-    # One box per day per city, colored by the most common weather description.
-    weather_boxes = alt.Chart(result).mark_rect().encode(
-        x=alt.X("month_day:N", title="Date (MM-DD)"),
-        y=alt.Y("city_name:N", title="City"),
-        color=alt.Color("weather_description:N", title="Weather"),
-        tooltip=["city_name", "month_day", "weather_description"],
-    ).properties(title="Most Likely Weather", width=600, height=100)
-
-    # Rainfall = total precipitation minus the snow portion, but never below zero.
-    rainfall_sum = result["precipitation_sum"] - result["snowfall_sum"]
-    rainfall_sum = rainfall_sum.clip(lower=0)
-    precip_source = result.assign(rainfall_sum=rainfall_sum)
-
-    # Reshape precip_source so rain and snow are stacked into one column, labeled by type.
-    precip_long = precip_source.melt(
-        id_vars=["city_name", "month_day"],
-        value_vars=["rainfall_sum", "snowfall_sum"],
-        var_name="precip_type",
-        value_name="amount",
-    )
-
-    precip_chart = alt.Chart(precip_long).mark_bar().encode(
-        x=alt.X("month_day:N", title="Date (MM-DD)"),
-        y=alt.Y("amount:Q", title="Avg precipitation (mm)", stack=None),
-        color=alt.Color(
-            "precip_type:N",
-            title="Rain vs. Snow",
-            scale=alt.Scale(domain=["rainfall_sum", "snowfall_sum"], range=["#1f77b4", "#7f7f7f"]),
-        ),
-        xOffset="precip_type:N",
-        tooltip=["city_name", "month_day", "precip_type", "amount"],
-    ).properties(title="Average Rain and Snow by Day", width=600, height=200)
-
-    alt.vconcat(scatter, weather_boxes, precip_chart).resolve_scale(color="independent")
     return
 
 
@@ -796,6 +734,92 @@ def _(call_packing_list, mo, pd, test_scenarios):
         })
 
     pd.DataFrame(weather_test_results)
+    return
+
+
+@app.cell
+def _(mo):
+    explore_raw_data_button = mo.ui.run_button(label="Click here to explore the raw data for the historical weather!")
+    explore_raw_data_button
+    return (explore_raw_data_button,)
+
+
+@app.cell
+def _(explore_raw_data_button, mo):
+    mo.stop(not explore_raw_data_button.value)
+
+    mo.md("""
+    <h2 style="background-color:#7594AA; color:#eaf4fc; text-align:center; padding:10px; border-radius:8px;">Historical Weather Data</h2>
+    """)
+    return
+
+
+@app.cell
+def _(explore_raw_data_button, mo, result):
+    mo.stop(not explore_raw_data_button.value)
+
+    mo.vstack([
+        mo.md("**Historical weather for dates of trip**"),
+        mo.ui.table(result) if len(result) else mo.md("No historical rows match these exact dates."),
+    ])
+    return
+
+
+@app.cell
+def _(alt, explore_raw_data_button, mo, result):
+    mo.stop(not explore_raw_data_button.value)
+
+    # Reshape result so min and max temps are stacked into one column, labeled by type.
+    # This lets a single scatterplot show both min and max points, colored differently.
+    temps_long = result.melt(
+        id_vars=["city_name", "month_day", "weather_description"],
+        value_vars=["temperature_2m_min", "temperature_2m_max"],
+        var_name="temp_type",
+        value_name="temperature",
+    )
+
+    scatter = alt.Chart(temps_long).mark_circle(size=80, opacity=0.8).encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("temperature:Q", title="Temperature (\u00b0F)"),
+        color=alt.Color("temp_type:N", title="Min/Max"),
+        shape=alt.Shape("city_name:N", title="City"),
+        tooltip=["city_name", "month_day", "temp_type", "temperature"],
+    ).properties(title="Average Min/Max Temperatures by Day", width=600, height=300)
+
+    # One box per day per city, colored by the most common weather description.
+    weather_boxes = alt.Chart(result).mark_rect().encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("city_name:N", title="City"),
+        color=alt.Color("weather_description:N", title="Weather"),
+        tooltip=["city_name", "month_day", "weather_description"],
+    ).properties(title="Most Likely Weather", width=600, height=100)
+
+    # Rainfall = total precipitation minus the snow portion, but never below zero.
+    rainfall_sum = result["precipitation_sum"] - result["snowfall_sum"]
+    rainfall_sum = rainfall_sum.clip(lower=0)
+    precip_source = result.assign(rainfall_sum=rainfall_sum)
+
+    # Reshape precip_source so rain and snow are stacked into one column, labeled by type.
+    precip_long = precip_source.melt(
+        id_vars=["city_name", "month_day"],
+        value_vars=["rainfall_sum", "snowfall_sum"],
+        var_name="precip_type",
+        value_name="amount",
+    )
+
+    precip_chart = alt.Chart(precip_long).mark_bar().encode(
+        x=alt.X("month_day:N", title="Date (MM-DD)"),
+        y=alt.Y("amount:Q", title="Avg precipitation (mm)", stack=None),
+        color=alt.Color(
+            "precip_type:N",
+            title="Rain vs. Snow",
+            scale=alt.Scale(domain=["rainfall_sum", "snowfall_sum"], range=["#1f77b4", "#7f7f7f"]),
+        ),
+        xOffset="precip_type:N",
+        tooltip=["city_name", "month_day", "precip_type", "amount"],
+    ).properties(title="Average Rain and Snow by Day", width=600, height=200)
+
+    alt.vconcat(scatter, weather_boxes, precip_chart).resolve_scale(color="independent")
     return
 
 
