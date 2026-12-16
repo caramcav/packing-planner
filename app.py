@@ -492,6 +492,12 @@ def _(packing_text):
             packing_items = json.loads(packing_text)
         except json.JSONDecodeError:
             packing_items = {}
+    return (packing_items,)
+
+
+@app.cell
+def _(ai_output):
+    ai_output
     return
 
 
@@ -515,8 +521,17 @@ def _(classify_trip, mo, os, submit_button, trip_input):
 
 
 @app.cell
-def _(ai_output):
-    ai_output
+def _(mo, packing_items):
+    #Creates lit with checkboxes in file
+    packing_list_html = ""
+    for category in packing_items:
+        items = packing_items[category]
+        items_html = ""
+        for item in items:
+            items_html = items_html + f"<label><input type='checkbox'> {item}</label><br>"
+        packing_list_html = packing_list_html + f"<h3>{category}</h3>{items_html}"
+
+    mo.Html(packing_list_html)
     return
 
 
