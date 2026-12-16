@@ -38,13 +38,11 @@ Other sections in project description:
 1. How to use it. 
 
 Link to product: https://packing-planner.onrender.com/
-After going to the above link, input up to two cities you are travelling to, which dates you will be there, and the intention of your trip (visiting family, business trip, etc.). The tool will output a table of historical weather for those dates in those locations, some graphics showing some weather parameters, and an AI-generated packing list based on the historical weather and your visit intention. 
-
- Add the link to your walkthrough video when you submit it.
+After going to the above link, input up to two cities you are travelling to, which dates you will be there, and the intention of your trip (visiting family, business trip, etc.). The tool will output weather cards showcasing the average historical weather parameters for those cities on those dates, an AI-generated packing list based on the historical weather and your visit intention, and the option to view the raw data and charts from the historical weather data. 
 
 2. The person who tried it. Who they are, what they did with it, and what they asked.
 
-A male, aged 36, with occupation of chef tried out the application. He pointed out when he was selecting trip dates that he was able to choose an end date that happened prior to the start date. The AI outputted list also required the user to do calculations(ex. one pair per 2-3 trip days). Finally, he noted that the graphs confused him, and he'd rather have those hidden or visualized in a more user friendly way. 
+A male, aged 36, with occupation of chef tried out the application. He pointed out when he was selecting trip dates that he was able to choose an end date that happened prior to the start date. The AI outputted list also required the user to do calculations(ex. one pair per 2-3 trip days). Finally, he noted that the graphs confused him, and he'd rather have those hidden or visualized in a more user friendly way. All of these recommendations were incorporated into the app. 
 
 3. How I know these numbers are right. Take at least one number the product shows, compute it again in Python from the same data, with a loop or with polars, and compare it with what your SQL query gives.
 
@@ -65,3 +63,5 @@ The second AI feature(http://localhost:2727/?file=app.py#scrollTo=ai_packing_lis
 When I initially tested out the "trip intention" AI categorization, the AI agent returned "other" for every scenario. This was because the number of max tokens in my code was 10, which was not enough for the agent to run its full evaluation. I fixed this by updating the "max tokens" to 50. 
 
 6. Going further. What you tried. It is required, any direction counts, and it does not have to work.
+
+I created some visuals to show the results of the weather query. I had originally created charts and listed the raw date on the page. Based on input from a test user who said he was confused by the graphs/thought it took away by seeing them, I moved them to the bottom of the page and added a button that could be pressed for them to be visualized. I also created weather cards that consolidate and show the predicted weather data in a more aesthetically pleasing way. 
