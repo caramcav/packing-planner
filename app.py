@@ -202,6 +202,12 @@ def sqlcell(
 def _(connection, mo, result):
     mo.stop(mo.app_meta().mode == "run")
 
+    #add function for rounding the same way as SQL when running python loops 
+    from decimal import Decimal, ROUND_HALF_UP
+
+    def round_half_up(value, digits):
+        return float(Decimal(str(value)).quantize(Decimal("0." + "0" * digits), rounding=ROUND_HALF_UP))
+    
     # Test to confirm numbers are correct for first day/city of the itinerary
     check_row = result.iloc[0]
     check_city = check_row["city_name"]
@@ -243,7 +249,7 @@ def _(connection, mo, result):
             total += value
             count += 1
 
-        manual_average = round(total / count, 1)
+        manual_average = round_half_up(total / count, 1)
         sql_average = check_row[column]
         column_match = manual_average == sql_average
 
@@ -255,8 +261,7 @@ def _(connection, mo, result):
         print("  SQL query average:  ", sql_average)
         print("  Match:", column_match)
 
-    print()
-    print("All parameters match:", all_match)
+    print(all_match)
     return
 
 
@@ -351,7 +356,7 @@ def _(load_dotenv, mo, os):
 
 
 @app.cell
-def _(MODEL, client):
+def ai_trip_intention(MODEL, client):
     #Creating list of overall categories for trips that AI model will classify via classify_trip function
     TRIP_CATEGORIES = ["beach", "business", "hiking", "winter_sports", "sightseeing", "wedding","family","other"]
 
@@ -410,35 +415,41 @@ def _(classify_trip, mo, os, submit_button, trip_input):
 
 
 @app.cell
-def _(MODEL, client, mo, os, result, trip_input):
+def ai_packing_list(MODEL, client, mo, os, result, trip_input):
     packing_text = ""
 
-    if trip_input.value and len(result) and os.environ.get("OPENROUTER_API_KEY"):
-        # Sends the weather summary and trip intention to the model.
-        weather_summary = result.to_string(index=False)
-        response = client.messages.create(
-            model=MODEL,
-            max_tokens=4000,
-            system="Create a packing list from the supplied historical weather and trip intention. "
-                "Respond with ONLY valid JSON, no other text, shaped like this: "
-                '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
-                "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
-                "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
-                "Depending on the total days on the trip, provide recommended number of each item"
-                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
-                "For jackets, specify whether they should be light, medium, or heavy",
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Trip intention: {trip_input.value}\n\nHistorical weather:\n{weather_summary}",
-                },
-            ],
-        )
-        # Reasoning models like this one return multiple block types (e.g. ThinkingBlock); we find the TextBlock.
-        for _block in response.content:
-            if _block.type == "text":
-                packing_text = _block.text
-                break
+    def call_packing_list(trip_intention=None, weather_df=None):
+        if trip_intention is None:
+            trip_intention = trip_input.value
+        if weather_df is None:
+            weather_df = result
+
+        if trip_intention and len(weather_df) and os.environ.get("OPENROUTER_API_KEY"):
+            weather_summary = weather_df.to_string(index=False)
+            response = client.messages.create(
+                model=MODEL,
+                max_tokens=4000,
+                system="Create a packing list from the supplied historical weather and trip intention. "
+                    "Respond with ONLY valid JSON, no other text, shaped like this: "
+                    '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
+                    "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
+                    "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
+                    "Depending on the total days on the trip, provide recommended number of each item"
+                    "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
+                    "For jackets, specify whether they should be light, medium, or heavy",
+                messages=[
+                    {
+                        "role": "user",
+                        "content": f"Trip intention: {trip_intention}\n\nHistorical weather:\n{weather_summary}",
+                    },
+                ],
+            )
+            for _block in response.content:
+                if _block.type == "text":
+                    return _block.text
+        return ""
+
+    packing_text = call_packing_list()
 
     if not trip_input.value:
         ai_output = mo.md("Enter a trip intention to prepare the AI packing recommendation.")
@@ -448,8 +459,7 @@ def _(MODEL, client, mo, os, result, trip_input):
         ai_output = mo.md("Set OPENROUTER_API_KEY in `.env` to enable the AI packing recommendation.")
     else:
         ai_output = mo.md(f"## Packing recommendation\n\n{packing_text}")
-
-    return (packing_text,)
+    return call_packing_list, packing_text
 
 
 @app.cell
@@ -484,7 +494,7 @@ def _(mo, packing_items):
 
 
 @app.cell
-def _():
+def ai_trip_intention_test():
     #Testing AI categorization of trip intention
     category_test_cases = [
         {"trip_intention": "lying on the beach all day", "expected_category": ["beach"]},
@@ -533,7 +543,7 @@ def _(TRIP_CATEGORIES, category_test_cases, classify_trip, mo, pd):
 
 
 @app.cell
-def _(mo):
+def ai_weather_scenarios(mo):
     #test scenarios to make sure recommended items make sense for specific weather
     mo.stop(mo.app_meta().mode == "run")
 
@@ -638,7 +648,7 @@ def _(mo):
 
 
 @app.cell
-def _(MODEL, client, mo, pd, test_scenarios):
+def _(call_packing_list, mo, pd, test_scenarios):
     mo.stop(mo.app_meta().mode == "run")
 
     weather_test_results = []
@@ -652,32 +662,11 @@ def _(MODEL, client, mo, pd, test_scenarios):
 
     for scenario in test_scenarios:
         weather_df = pd.DataFrame([scenario["weather"]])
-        _weather_summary = weather_df.to_string(index=False)
 
-        _response = client.messages.create(
-            model=MODEL,
-            max_tokens=2000,
-            system="Create a packing list from the supplied historical weather and trip intention. "
-                "Respond with ONLY valid JSON, no other text, shaped like this: "
-                '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
-                "Use broad categories (Clothing, Footwear, Accessories, Gear, etc.). "
-                "If an item is conditional, say so inside the item text, e.g. 'light jacket (if evening is cool)"
-                "Depending on the total days on the trip, provide recommended number of each item"
-                "For items that can be ambiguous (i.e. rain vs beach umbrella), specify which type you recommend but don't add extra explanation for the item(i.e. you don't need to say not a beach umbrella)"
-            "For jackets, specify whether they should be light, medium, or heavy",
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Trip intention: {scenario['trip_intention']}\n\nHistorical weather:\n{_weather_summary}",
-                },
-            ],
+        packing_text_result = call_packing_list(
+            trip_intention=scenario["trip_intention"],
+            weather_df=weather_df,
         )
-
-        packing_text_result = ""
-        for block in _response.content:
-            if block.type == "text":
-                packing_text_result = block.text
-                break
 
         packing_text_lower = packing_text_result.lower()
 
