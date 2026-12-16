@@ -54,14 +54,18 @@ def _(duckdb, mo):
     )
     second_leg_checkbox = mo.ui.checkbox(label="Add a second leg?", value=False)
 
-    mo.vstack([
+    mo.Html(f"""
+    <div style="background-color:#eaf4fc; padding:16px; border-radius:12px;">
+    {mo.vstack([
         mo.md("**Choose the first leg of your trip.**"),
         city_input,
         start_input,
         end_input,
         trip_input,
-        second_leg_checkbox
-    ])
+        second_leg_checkbox,
+    ])}
+    </div>
+    """)
     return (
         city_input,
         city_names,
@@ -80,12 +84,16 @@ def _(city_names, mo, second_leg_checkbox):
     second_end_input = mo.ui.date(value=None, label="End date (leg 2)")
 
     if second_leg_checkbox.value:
-        second_leg_display = mo.vstack([
-            mo.md("**Second leg**"),
-            second_city_input,
-            second_start_input,
-            second_end_input,
-        ])
+        second_leg_display = mo.Html(f"""
+    <div style="background-color:#eaf4fc; padding:16px; border-radius:12px;">
+    {mo.vstack([
+        mo.md("**Choose the second leg of your trip.**"),
+        second_city_input,
+        second_start_input,
+        second_end_input,
+    ])}
+    </div>
+    """)
     else:
         second_leg_display = mo.md("")
 
