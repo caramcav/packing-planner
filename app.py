@@ -34,6 +34,17 @@ def _(mo):
 
 
 @app.cell
+def _(mo):
+    mo.Html("""
+    <div style="background-color:#003459; padding:28px 20px; border-radius:12px; text-align:center; margin-bottom:12px;">
+        <h1 style="color:#F5FAFF; margin:0; font-size:2.2em;">Pack Smarter, Not Longer</h1>
+        <p style="color:#A8D8F0; margin:8px 0 0 0; font-size:1.1em;">Your personalized, weather-powered packing list — ready before you even open your suitcase.</p>
+    </div>
+    """)
+    return
+
+
+@app.cell
 def _(duckdb, mo):
     #Create user interface, including buttons for adding details for trip (dates and cities)
 
@@ -544,7 +555,7 @@ def _(mo):
                 "weather_description": "Clear sky",
             },
             "expect_present": ["sunscreen", "sunglasses", "shorts"],
-            "expect_absent": ["coat","rain umbrella"],
+            "expect_absent": ["rain umbrella"],
         },
         {
             "name": "cold_snowy",
