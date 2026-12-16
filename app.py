@@ -446,7 +446,7 @@ def ai_packing_list(MODEL, client, mo, os, result, trip_input):
             weather_summary = weather_df.to_string(index=False)
             response = client.messages.create(
                 model=MODEL,
-                max_tokens=4000,
+                max_tokens=10000,
                 system="Create a packing list from the supplied historical weather and trip intention. "
                     "Respond with ONLY valid JSON, no other text, shaped like this: "
                     '{"Clothing": ["item 1", "item 2"], "Footwear": ["item 3"]}. '
