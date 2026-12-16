@@ -17,7 +17,10 @@ def _():
 
     load_dotenv()
     None
-    return alt, duckdb, load_dotenv, mo, os, pd
+
+    from datetime import timedelta
+
+    return alt, duckdb, load_dotenv, mo, os, pd, timedelta
 
 
 @app.cell
@@ -57,13 +60,26 @@ def _(duckdb, mo):
 
     city_input = mo.ui.dropdown(options=city_names, value=None, label="City")
     start_input = mo.ui.date(value=None, label="Start date")
-    end_input = mo.ui.date(value=None, label="End date")
     trip_input = mo.ui.text_area(
         label="What is the intention of your trip?",
         value="",
         placeholder="For example: hiking, work meetings, or a beach vacation",
     )
     second_leg_checkbox = mo.ui.checkbox(label="Add a second leg?", value=False)
+    return (
+        city_input,
+        city_names,
+        connection,
+        second_leg_checkbox,
+        start_input,
+        trip_input,
+    )
+
+
+@app.cell
+def _(city_input, mo, second_leg_checkbox, start_input, timedelta, trip_input):
+    leg1_default_end = start_input.value + timedelta(days=1) if start_input.value else None
+    end_input = mo.ui.date(value=leg1_default_end, label="End date")
 
     mo.Html(f"""
     <div style="background-color:#eaf4fc; padding:16px; border-radius:12px;">
@@ -77,22 +93,26 @@ def _(duckdb, mo):
     ])}
     </div>
     """)
-    return (
-        city_input,
-        city_names,
-        connection,
-        end_input,
-        second_leg_checkbox,
-        start_input,
-        trip_input,
-    )
+    return (end_input,)
 
 
 @app.cell
-def _(city_names, mo, second_leg_checkbox):
+def _(city_names, mo):
     second_city_input = mo.ui.dropdown(options=city_names, value=None, label="City (leg 2)")
     second_start_input = mo.ui.date(value=None, label="Start date (leg 2)")
-    second_end_input = mo.ui.date(value=None, label="End date (leg 2)")
+    return second_city_input, second_start_input
+
+
+@app.cell
+def _(
+    mo,
+    second_city_input,
+    second_leg_checkbox,
+    second_start_input,
+    timedelta,
+):
+    leg2_default_end = second_start_input.value + timedelta(days=1) if second_start_input.value else None
+    second_end_input = mo.ui.date(value=leg2_default_end, label="End date (leg 2)")
 
     if second_leg_checkbox.value:
         second_leg_display = mo.Html(f"""
@@ -109,7 +129,7 @@ def _(city_names, mo, second_leg_checkbox):
         second_leg_display = mo.md("")
 
     second_leg_display
-    return second_city_input, second_end_input, second_start_input
+    return (second_end_input,)
 
 
 @app.cell
@@ -139,6 +159,9 @@ def sqlcell(
     missing_leg1 = not city_input.value or not start_input.value or not end_input.value
     missing_leg2 = second_leg_checkbox.value and (not second_city_input.value or not second_start_input.value or not second_end_input.value)
     mo.stop(missing_leg1 or missing_leg2, mo.md("Please fill in city and dates for every leg before submitting."))
+    invalid_leg1 = end_input.value <= start_input.value
+    invalid_leg2 = second_leg_checkbox.value and second_end_input.value <= second_start_input.value
+    mo.stop(invalid_leg1 or invalid_leg2, mo.md("End date must be after start date for each leg."))
 
     # Collect leg 1, and leg 2 only if the checkbox is checked
     legs = [{"city": city_input.value, "start": start_input.value, "end": end_input.value}]
